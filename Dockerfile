@@ -11,6 +11,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY pq_sentinel/ pq_sentinel/
 COPY collectors/ collectors/
 COPY server/ server/
+COPY dashboard/ dashboard/
 RUN useradd -m sentinel && mkdir -p /data && chown sentinel /data
 USER sentinel
 ENV PQ_SENTINEL_DB=/data/pq_sentinel.db

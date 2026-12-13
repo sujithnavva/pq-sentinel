@@ -9,14 +9,15 @@
 - [ ] TLS probe: hybrid ML-KEM detection, cert algorithm/size/expiry
 - [ ] Cert/file scanner: PEM, JKS, nginx/SSH configs
 - [ ] Risk engine: quantum-vulnerable flag, HNDL priority, readiness score
-- [ ] Reports: HTML, CycloneDX CBOM, CSV
+- [x] Reports: HTML, CycloneDX CBOM, CSV
 - [ ] Plug-and-play: `docker compose up`, first scan in 5 minutes, no agents
 
 ## Phase 2 — Coverage
 - [ ] Repo scanner: hard-coded crypto, JWT, IaC
 - [ ] Cloud collectors: AWS ACM/KMS/ALB/Lambda
 - [ ] Nessus/Qualys API import
-- [ ] Dashboard: inventory, trends, scheduled scans
+- [x] Dashboard v1: overview, inventory filters/search, scan launcher, downloads, demo data
+- [ ] Dashboard: trends, scheduled scans
 
 ## Phase 3 — Enterprise
 - [ ] Network probe: SSH/IKE, load balancers, firewalls

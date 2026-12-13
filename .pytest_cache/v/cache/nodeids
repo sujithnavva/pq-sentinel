@@ -1,0 +1,18 @@
+[
+  "tests/test_cbom_report.py::test_cbom_structure",
+  "tests/test_cbom_report.py::test_html_report",
+  "tests/test_cbom_report.py::test_model_roundtrip_and_validation",
+  "tests/test_dashboard_api.py::test_clear_demo_keeps_nothing_and_reset",
+  "tests/test_dashboard_api.py::test_csv_download",
+  "tests/test_dashboard_api.py::test_dashboard_served_at_root",
+  "tests/test_dashboard_api.py::test_demo_assets_marked_and_enriched",
+  "tests/test_dashboard_api.py::test_scan_unreachable_target_plain_error",
+  "tests/test_dashboard_api.py::test_summary_empty_then_demo",
+  "tests/test_risk.py::test_hndl_ordering",
+  "tests/test_risk.py::test_pqc_and_hybrid",
+  "tests/test_risk.py::test_readiness_and_summary",
+  "tests/test_risk.py::test_symmetric",
+  "tests/test_risk.py::test_vulnerable",
+  "tests/test_tls_probe.py::test_cert_parsing_rsa",
+  "tests/test_tls_probe.py::test_openssl_flag_is_bool"
+]

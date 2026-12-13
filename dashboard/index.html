@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PQ-Sentinel — Post-Quantum Readiness</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">PQ</span>
+    <div><h1>PQ-Sentinel</h1><p>Post-quantum readiness · CBOM inventory · HNDL risk</p></div>
+  </div>
+  <div class="actions">
+    <button id="btn-demo" class="btn">Load demo data</button>
+    <button id="btn-clear-demo" class="btn ghost">Clear demo</button>
+    <button id="btn-reset" class="btn ghost danger">Reset all</button>
+  </div>
+</header>
+
+<div id="banner" class="banner hidden"></div>
+
+<section class="cards">
+  <div class="card score"><span class="label">Readiness score</span>
+    <span class="big" id="score">–</span><span class="sub" id="score-sub">no assets yet</span></div>
+  <div class="card"><span class="label">Total assets</span><span class="big" id="c-total">0</span><span class="sub" id="c-demo"></span></div>
+  <div class="card vuln"><span class="label">Quantum-vulnerable</span><span class="big" id="c-vulnerable">0</span><span class="sub">RSA / ECDH / ECDSA…</span></div>
+  <div class="card hybrid"><span class="label">Hybrid</span><span class="big" id="c-hybrid">0</span><span class="sub">classical + ML-KEM</span></div>
+  <div class="card pqc"><span class="label">PQC / safe</span><span class="big" id="c-safe">0</span><span class="sub">ML-KEM / ML-DSA / AES-256…</span></div>
+  <div class="card"><span class="label">Unknown</span><span class="big" id="c-unknown">0</span><span class="sub">needs investigation</span></div>
+</section>
+
+<main>
+  <section class="panel">
+    <h2>Top HNDL risks <span class="hint">harvest-now-decrypt-later priority</span></h2>
+    <ol id="top-risks" class="risks"><li class="empty">No assets yet — load demo data or run a scan.</li></ol>
+  </section>
+
+  <section class="panel">
+    <h2>Run a TLS scan</h2>
+    <label for="targets">Targets — one per line (host or host:port)</label>
+    <textarea id="targets" rows="4" placeholder="example.com&#10;api.example.com:443"></textarea>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="internal"> Internal targets</label>
+      <button id="btn-scan" class="btn primary">Scan</button>
+      <span id="scan-status" class="hint"></span>
+    </div>
+    <div id="scan-results"></div>
+  </section>
+
+  <section class="panel wide">
+    <div class="row spread">
+      <h2>Crypto inventory</h2>
+      <div class="downloads">
+        <a class="btn ghost" href="/api/cbom.json">CBOM JSON</a>
+        <a class="btn ghost" href="/api/report.html" target="_blank" rel="noopener">HTML report</a>
+        <a class="btn ghost" href="/api/assets.csv">CSV</a>
+      </div>
+    </div>
+    <div class="row filters">
+      <input id="search" type="search" placeholder="Search name, location, algorithm…">
+      <select id="filter-status">
+        <option value="">All statuses</option><option>vulnerable</option><option>hybrid</option>
+        <option>pqc</option><option>safe-symmetric</option><option>unknown</option>
+      </select>
+      <select id="filter-type">
+        <option value="">All types</option><option>server</option><option>container</option>
+        <option>serverless</option><option>repo</option><option>cloud</option>
+        <option>network</option><option>appliance</option><option>saas</option>
+      </select>
+      <span id="row-count" class="hint"></span>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Asset</th><th>Type</th><th>Location</th><th>Algorithm</th><th>Protocol</th>
+      <th>Exposure</th><th>Status</th><th>HNDL</th><th>Expiry</th></tr></thead>
+      <tbody id="assets-body"><tr><td colspan="9" class="empty">No assets yet.</td></tr></tbody>
+    </table></div>
+  </section>
+</main>
+<footer>PQ-Sentinel · self-hosted · collectors outbound-only, read-only · no private keys collected</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
