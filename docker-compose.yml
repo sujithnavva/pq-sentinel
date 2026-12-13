@@ -1,0 +1,30 @@
+# Plug-and-play:  docker compose up -d   ->  http://localhost:8443
+# Optional Postgres: docker compose --profile postgres up -d
+services:
+  server:
+    build: .
+    ports:
+      - "8443:8000"
+    volumes:
+      - pq-data:/data
+    environment:
+      - PQ_SENTINEL_DB=/data/pq_sentinel.db
+    healthcheck:
+      test: ["CMD","curl","-f","http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_DB: pq_sentinel
+      POSTGRES_USER: pq_sentinel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    volumes:
+      - pq-postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+volumes:
+  pq-data:
+  pq-postgres:
