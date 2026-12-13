@@ -2,22 +2,24 @@
 
 ## Phase 0 — Setup
 - [x] Name + repo
-- [ ] Stack scaffold: Python collectors, FastAPI server, Postgres, Docker Compose
-- [ ] Data schema: asset, algorithm, protocol, owner, exposure, expiry, score
+- [x] Stack scaffold: Python collectors, FastAPI server, SQLite (Postgres profile in Compose), Docker Compose
+- [x] Data schema: asset, algorithm, protocol, owner, exposure, expiry, score
 
 ## Phase 1 — MVP
-- [ ] TLS probe: hybrid ML-KEM detection, cert algorithm/size/expiry
-- [ ] Cert/file scanner: PEM, JKS, nginx/SSH configs
-- [ ] Risk engine: quantum-vulnerable flag, HNDL priority, readiness score
+- [x] TLS probe: hybrid ML-KEM detection (OpenSSL 3.5 image, negotiated-group confirmation), cert algorithm/size/expiry
+- [x] Cert/file scanner: PEM/DER, PKCS#12/JKS presence, nginx/Apache/OpenSSH configs, SSH public keys
+- [x] Risk engine: quantum-vulnerable flag, HNDL priority, readiness score
 - [x] Reports: HTML, CycloneDX CBOM, CSV
-- [ ] Plug-and-play: `docker compose up`, first scan in 5 minutes, no agents
+- [x] Plug-and-play: `docker compose up`, first scan in 5 minutes, no agents
+- [x] Scan history + readiness trends API
+- [x] CI: GitHub Actions pytest on push/PR
 
 ## Phase 2 — Coverage
 - [ ] Repo scanner: hard-coded crypto, JWT, IaC
 - [ ] Cloud collectors: AWS ACM/KMS/ALB/Lambda
 - [ ] Nessus/Qualys API import
 - [x] Dashboard v1: overview, inventory filters/search, scan launcher, downloads, demo data
-- [ ] Dashboard: trends, scheduled scans
+- [ ] Dashboard: trends UI (API ready: `/api/trends`), scheduled scans
 
 ## Phase 3 — Enterprise
 - [ ] Network probe: SSH/IKE, load balancers, firewalls

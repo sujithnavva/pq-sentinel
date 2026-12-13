@@ -4,10 +4,11 @@ import re
 from .models import CryptoAsset, QuantumStatus, Exposure
 
 _VULN = ["RSA","ECDH","ECDHE","ECDSA","DSA","ED25519","ED448","X25519","X448",
-         "DH","ELGAMAL","SECP256","SECP384","SECP521","P-256","P-384","P-521",
+         "DH","DIFFIE-HELLMAN","CURVE25519","ELGAMAL","SECP256","SECP384",
+         "SECP521","P-256","P-384","P-521","NISTP256","NISTP384","NISTP521",
          "PRIME256","BRAINPOOL","MD5","SHA1","SHA-1","3DES","RC4","DES"]
 _PQC  = ["ML-KEM","MLKEM","KYBER","ML-DSA","MLDSA","DILITHIUM","SLH-DSA","SLHDSA",
-         "SPHINCS","FALCON","HQC","BIKE","CLASSIC-MCELIECE"]
+         "SPHINCS","FALCON","HQC","BIKE","CLASSIC-MCELIECE","SNTRUP"]
 _HYBRID_HINT = ["HYBRID"]
 
 def classify(algorithm: str, key_size: int | None = None) -> QuantumStatus:
@@ -21,6 +22,9 @@ def classify(algorithm: str, key_size: int | None = None) -> QuantumStatus:
     if has_pqc and (has_classical or any(h in a for h in _HYBRID_HINT)):
         return QuantumStatus.HYBRID
     if has_pqc: return QuantumStatus.PQC
+    # Classical public-key present (e.g. ECDHE-RSA-AES256, SHA256withRSA)
+    # dominates any symmetric/hash token in the same string.
+    if has_classical: return QuantumStatus.VULNERABLE
     # symmetric / hash: safe if strong enough (Grover halves strength)
     if "AES" in a:
         size = key_size or (256 if "256" in a else 192 if "192" in a else 128 if "128" in a else None)
@@ -29,7 +33,6 @@ def classify(algorithm: str, key_size: int | None = None) -> QuantumStatus:
     if "SHA-384" in a or "SHA384" in a or "SHA-512" in a or "SHA512" in a or "SHA3" in a:
         return QuantumStatus.SAFE_SYMMETRIC
     if "SHA-256" in a or "SHA256" in a: return QuantumStatus.SAFE_SYMMETRIC
-    if has_classical: return QuantumStatus.VULNERABLE
     return QuantumStatus.UNKNOWN
 
 _STATUS_WEIGHT = {QuantumStatus.VULNERABLE:1.0, QuantumStatus.UNKNOWN:0.6,

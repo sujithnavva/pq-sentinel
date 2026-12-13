@@ -9,7 +9,7 @@ negative. The Docker image ships a newer OpenSSL, enabling full detection.
 No private keys are ever requested or stored.
 """
 from __future__ import annotations
-import argparse, json, socket, ssl, sys
+import argparse, functools, json, re, shutil, socket, ssl, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
@@ -21,6 +21,56 @@ PQC_GROUPS = ["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024",
 
 def openssl_supports_pqc() -> bool:
     return ssl.OPENSSL_VERSION_INFO >= (3, 5, 0)
+
+@functools.lru_cache(maxsize=1)
+def openssl_cli_supports_pqc() -> bool:
+    """True if the `openssl` CLI on PATH is 3.5+ (ML-KEM groups)."""
+    exe = shutil.which("openssl")
+    if not exe:
+        return False
+    try:
+        out = subprocess.run([exe, "version"], capture_output=True,
+                             text=True, timeout=5).stdout
+    except Exception:
+        return False
+    m = re.search(r"OpenSSL\s+(\d+)\.(\d+)", out)
+    return bool(m) and (int(m.group(1)), int(m.group(2))) >= (3, 5)
+
+_GROUP_PATTERNS = [
+    re.compile(r"Negotiated\s+(?:TLS[\d.]+\s+)?group:\s*(\S+)", re.I),
+    re.compile(r"Server Temp Key:\s*([^,\s]+)", re.I),
+    re.compile(r"Peer signature type:.*?\n.*?Negotiated group:\s*(\S+)", re.I | re.S),
+]
+
+def parse_negotiated_group(s_client_output: str) -> str | None:
+    """Extract the negotiated key-exchange group from s_client output."""
+    for pattern in _GROUP_PATTERNS:
+        m = pattern.search(s_client_output or "")
+        if m:
+            return m.group(1).strip()
+    return None
+
+def negotiated_group(host: str, port: int, timeout: float = 8.0) -> str | None:
+    """Confirm the negotiated group via `openssl s_client` (OpenSSL 3.5+).
+
+    Python's ssl module does not expose the negotiated group, so on a
+    3.5+ system we make a second handshake offering hybrid/PQC groups
+    first and parse what the server actually picked. Returns None when
+    confirmation is not feasible (old OpenSSL, no CLI, handshake error).
+    """
+    if not openssl_cli_supports_pqc():
+        return None
+    if not host or host.startswith("-") or any(c.isspace() for c in host):
+        return None  # never let a target become an s_client option
+    groups = ":".join(PQC_GROUPS + ["X25519", "prime256v1", "secp384r1"])
+    try:
+        proc = subprocess.run(
+            ["openssl", "s_client", "-connect", f"{host}:{port}",
+             "-servername", host, "-groups", groups, "-brief"],
+            input="", capture_output=True, text=True, timeout=timeout)
+    except Exception:
+        return None
+    return parse_negotiated_group(proc.stdout + proc.stderr)
 
 def _cert_assets(host, port, der, tls_version, cipher, exposure):
     assets=[]; evidence={"tls_version":tls_version,"cipher":cipher}
@@ -72,10 +122,17 @@ def probe(host: str, port: int = 443, timeout: float = 8.0,
                 result.assets.extend(_cert_assets(host,port,der,version,cipher,exposure))
                 # Key-exchange asset
                 if pqc_offered:
-                    # Python ssl does not expose negotiated group directly;
-                    # record offered groups + note. Docker/OpenSSL 3.5 path.
-                    kx_algo, kx_status = "X25519MLKEM768 (offered)", QuantumStatus.HYBRID
-                    note="hybrid groups offered; negotiated-group confirmation via OpenSSL 3.5+"
+                    group = negotiated_group(host, port, timeout)
+                    if group:
+                        kx_algo, kx_status = group, classify(group)
+                        note = ("negotiated group confirmed via "
+                                "openssl s_client (OpenSSL 3.5+)")
+                    else:
+                        # Offered but unconfirmed: do not claim hybrid.
+                        kx_algo = "hybrid offered (unconfirmed)"
+                        kx_status = QuantumStatus.UNKNOWN
+                        note = ("hybrid groups offered but negotiated group "
+                                "could not be confirmed (probe-limited)")
                 else:
                     kx_algo, kx_status = "classical (probe-limited)", QuantumStatus.UNKNOWN
                     note=(f"local OpenSSL {ssl.OPENSSL_VERSION} has no ML-KEM; "

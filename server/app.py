@@ -1,14 +1,16 @@
 """PQ-Sentinel server: FastAPI + SQLite (demo) / Postgres-ready schema.
 
 Endpoints: GET / (dashboard), GET /health, POST /api/scans,
+POST /api/scans/files, GET /api/scans (history), GET /api/trends,
 GET /api/assets, GET /api/summary, GET /api/assets.csv,
 GET /api/report.html, GET /api/cbom.json,
 POST /api/demo, DELETE /api/demo, POST /api/reset.
 Read-only probing only; no private keys collected.
 """
 from __future__ import annotations
-import csv, io, json, os, sqlite3, sys
+import csv, io, json, os, sqlite3, sys, uuid
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -21,6 +23,7 @@ from pq_sentinel.cbom import to_cbom
 from pq_sentinel.report import html_report
 from pq_sentinel.risk import summarise, hndl_priority, priority_band
 from collectors.tls.probe import probe
+from collectors.files.scanner import scan_path
 from server.demo import demo_assets
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,7 +35,45 @@ def _db():
     conn = sqlite3.connect(DB_PATH)
     conn.execute("CREATE TABLE IF NOT EXISTS assets "
                  "(fingerprint TEXT PRIMARY KEY, data TEXT NOT NULL)")
+    conn.execute("CREATE TABLE IF NOT EXISTS scans ("
+                 "id TEXT PRIMARY KEY, timestamp TEXT NOT NULL, "
+                 "kind TEXT NOT NULL, targets TEXT NOT NULL, "
+                 "asset_count INTEGER NOT NULL, total_assets INTEGER NOT NULL, "
+                 "readiness REAL NOT NULL, errors TEXT NOT NULL DEFAULT '[]')")
     return conn
+
+def _record_scan(kind: str, targets: list, found: int, errors: list) -> dict:
+    """Append a scan-history row; readiness reflects the full inventory
+    after this scan's assets were stored."""
+    summary = _summary(_load())
+    entry = {
+        "id": uuid.uuid4().hex[:16],
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "kind": kind,
+        "targets": targets,
+        "asset_count": found,
+        "total_assets": summary["total"],
+        "readiness": summary["readiness_score"],
+        "errors": errors,
+    }
+    conn = _db()
+    conn.execute("INSERT INTO scans VALUES (?,?,?,?,?,?,?,?)",
+                 (entry["id"], entry["timestamp"], kind,
+                  json.dumps(targets), found, entry["total_assets"],
+                  entry["readiness"], json.dumps(errors)))
+    conn.commit(); conn.close()
+    return entry
+
+def _scan_history() -> list[dict]:
+    conn = _db()
+    rows = conn.execute(
+        "SELECT id, timestamp, kind, targets, asset_count, total_assets, "
+        "readiness, errors FROM scans ORDER BY timestamp, rowid").fetchall()
+    conn.close()
+    return [{"id": r[0], "timestamp": r[1], "kind": r[2],
+             "targets": json.loads(r[3]), "asset_count": r[4],
+             "total_assets": r[5], "readiness": r[6],
+             "errors": json.loads(r[7])} for r in rows]
 
 def _store(assets):
     conn = _db()
@@ -80,7 +121,45 @@ async def create_scan(request: Request):
             continue
         results.append(r.to_dict()); all_assets.extend(r.assets)
     _store(all_assets)
-    return {"scans": results, "summary": _summary(_load())}
+    errors = [e for r in results for e in r["errors"]]
+    history = _record_scan("tls", targets, len(all_assets), errors)
+    return {"scans": results, "summary": _summary(_load()),
+            "history_entry": history}
+
+@app.post("/api/scans/files")
+async def create_file_scan(request: Request):
+    body = await request.json()
+    raw = str(body.get("path", "")).strip()
+    if not raw:
+        return JSONResponse({"error": "path is required"}, status_code=400)
+    path = Path(raw)
+    if path.is_symlink() or not path.exists():
+        return JSONResponse(
+            {"error": f"path does not exist or is a symlink: {raw}"},
+            status_code=400)
+    # Server-side paths are internal by default.
+    exposure = Exposure.INTERNET if body.get("internet") else Exposure.INTERNAL
+    result = scan_path(path, exposure=exposure)
+    _store(result.assets)
+    history = _record_scan("files", [str(path)], len(result.assets),
+                           result.errors)
+    return {"scan": result.to_dict(), "summary": _summary(_load()),
+            "history_entry": history}
+
+@app.get("/api/scans")
+def scan_history():
+    history = _scan_history()
+    return {"scans": history, "count": len(history)}
+
+@app.get("/api/trends")
+def trends():
+    points = [{"timestamp": h["timestamp"], "kind": h["kind"],
+               "readiness": h["readiness"],
+               "asset_count": h["asset_count"],
+               "total_assets": h["total_assets"]}
+              for h in _scan_history()]
+    return {"points": points,
+            "latest_readiness": points[-1]["readiness"] if points else None}
 
 @app.get("/api/assets")
 def assets():
@@ -134,7 +213,9 @@ def clear_demo():
 
 @app.post("/api/reset")
 def reset():
-    conn = _db(); conn.execute("DELETE FROM assets"); conn.commit(); conn.close()
+    conn = _db()
+    conn.execute("DELETE FROM assets"); conn.execute("DELETE FROM scans")
+    conn.commit(); conn.close()
     return {"removed": "all", "summary": _summary(_load())}
 
 @app.get("/", response_class=HTMLResponse)

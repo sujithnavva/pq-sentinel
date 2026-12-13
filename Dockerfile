@@ -1,10 +1,14 @@
 # PQ-Sentinel — plug-and-play image.
-# python:3.12-slim (Debian bookworm) ships OpenSSL 3.0; ML-KEM groups need
-# OpenSSL 3.5+. The probe detects this and reports "probe-limited" honestly.
-# TODO(phase1): move to a base with OpenSSL 3.5+ for hybrid detection.
-FROM python:3.12-slim
+# python:3.13-slim-trixie = Debian 13 (trixie), which ships OpenSSL 3.5 —
+# required for ML-KEM hybrid groups (X25519MLKEM768 etc.) and for the
+# probe's negotiated-group confirmation via `openssl s_client`.
+# (The previous bookworm base shipped OpenSSL 3.0: probe-limited.)
+# The probe still detects the local OpenSSL at runtime and reports
+# "probe-limited" honestly if it ever runs on an older stack.
+FROM python:3.13-slim-trixie
 RUN apt-get update && apt-get install -y --no-install-recommends openssl curl \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && openssl version
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

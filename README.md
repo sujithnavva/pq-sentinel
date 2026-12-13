@@ -14,6 +14,24 @@ cryptography lives, score the risk, and get a sequenced migration roadmap.
 TLS/SSH probes · cert/file scan · code scan · cloud APIs (read-only) ·
 Nessus/Qualys import · vendor attestation register.
 
+Implemented collectors:
+- **TLS probe** — cert algorithm/key/expiry, TLS version, cipher, and
+  hybrid/PQC key exchange. The Docker image (Debian trixie, OpenSSL 3.5)
+  confirms the negotiated group via `openssl s_client`; on older OpenSSL
+  it reports `probe-limited` instead of a false negative.
+- **Cert/file scanner** — walks a directory for PEM/DER certificates,
+  PKCS#12/JKS keystore presence (metadata only, never opened),
+  private-key file presence (header only, key material never read into
+  output), nginx/Apache/OpenSSH crypto config directives, and SSH
+  public/host keys. Symlinks are not followed; oversized files skipped.
+
+## API
+`POST /api/scans` (TLS targets) · `POST /api/scans/files` `{"path": "..."}`
+(server-side path) · `GET /api/scans` (scan history) · `GET /api/trends`
+(readiness over time) · `GET /api/assets` · `GET /api/summary` ·
+`GET /api/assets.csv` · `GET /api/report.html` · `GET /api/cbom.json` ·
+`POST/DELETE /api/demo` · `POST /api/reset` (clears assets + history).
+
 ## Deployment
 Self-hosted server/container inside your network. Collectors are
 outbound-only and read-only; no private keys are ever collected.
@@ -33,8 +51,8 @@ no build step. (React migration path kept open for Phase 2+; the API
 is the contract.)
 
 ## Status
-Early development. MVP: TLS + certificate scanning, scoring, reporting,
-dashboard v1.
+Early development. MVP: TLS + certificate/file scanning, scoring,
+reporting, dashboard v1, scan history + readiness trends, CI on push/PR.
 
 ## Quickstart (plug-and-play)
 
@@ -51,6 +69,8 @@ No Docker? CLI probe (Python 3.12 + `pip install cryptography`):
 ```bash
 python3 -m collectors.tls.probe example.com
 python3 -m collectors.tls.probe example.com --json
+python3 -m collectors.files.scanner /etc/ssl --internal
+python3 -m collectors.files.scanner /etc/nginx --json
 ```
 
 Tests: `pip install -r requirements-dev.txt && make test`
