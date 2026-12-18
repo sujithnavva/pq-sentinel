@@ -85,5 +85,24 @@ $("btn-scan").onclick = e => busy(e.target, async () => {
       : `<span class="ok">${s.assets.length} crypto asset(s) found</span>`) + "</p>").join("");
   await refresh();
 });
+$("btn-net-scan").onclick = e => busy(e.target, async () => {
+  const targets = $("net-targets").value.split("\n").map(s => s.trim()).filter(Boolean);
+  if (!targets.length) { alert("Enter at least one IP, CIDR or hostname."); return; }
+  $("net-status").textContent = "Scanning " + targets.join(", ") + " …";
+  const res = await api("/api/scans/network", {method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({targets, ports: $("net-ports").value.trim() || null})});
+  $("net-status").textContent = "Done: " + res.hosts.length + " host(s), " +
+    res.open_ports.length + " open port(s), " + res.assets.length + " crypto asset(s).";
+  $("net-results").innerHTML =
+    (res.errors && res.errors.length
+      ? `<p class="err">${esc(res.errors.join("; "))}</p>` : "") +
+    (res.open_ports.length
+      ? `<div class="table-wrap"><table><thead><tr><th>Host</th><th>Port</th><th>Service</th></tr></thead><tbody>` +
+        res.open_ports.map(r => `<tr><td>${esc(r.host)}</td><td>${r.port}</td><td>${esc(r.service)}</td></tr>`).join("") +
+        `</tbody></table></div>`
+      : "<p>No open ports found.</p>");
+  await refresh();
+});
 ["search", "filter-status", "filter-type"].forEach(id => $(id).addEventListener("input", renderTable));
 refresh().catch(e => { $("scan-status").textContent = "Could not load inventory: " + e.message; });

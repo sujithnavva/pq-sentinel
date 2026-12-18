@@ -24,6 +24,7 @@ from pq_sentinel.report import html_report
 from pq_sentinel.risk import summarise, hndl_priority, priority_band
 from collectors.tls.probe import probe
 from collectors.files.scanner import scan_path
+from collectors.network.scanner import scan_network
 from server.demo import demo_assets
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -145,6 +146,40 @@ async def create_file_scan(request: Request):
                            result.errors)
     return {"scan": result.to_dict(), "summary": _summary(_load()),
             "history_entry": history}
+
+@app.post("/api/scans/network")
+def create_network_scan(body: dict):
+    """Tier 0: no-credentials IP-range / CIDR scan, probes on any port.
+    Sync endpoint: FastAPI runs it in a threadpool, so the scanner's
+    own event loop never collides with the server's."""
+
+    targets = [str(t).strip() for t in body.get("targets", [])
+               if str(t).strip()]
+    if not targets:
+        return JSONResponse(
+            {"error": "targets required (IP, CIDR max /24, or hostname)"},
+            status_code=400)
+    exposure = None
+    if body.get("internal"):
+        exposure = Exposure.INTERNAL
+    elif body.get("internet"):
+        exposure = Exposure.INTERNET
+    result = scan_network(
+        targets, ports=body.get("ports"),
+        timeout=float(body.get("timeout", 1.5)),
+        concurrency=int(body.get("concurrency", 100)),
+        exposure=exposure)
+    if not result["hosts"]:
+        return JSONResponse({"error": "; ".join(result["errors"]) or
+                             "no valid targets"}, status_code=400)
+    _store(result["assets"])
+    history = _record_scan("network", targets, len(result["assets"]),
+                           result["errors"])
+    return {"hosts": result["hosts"], "ports": result["ports"],
+            "open_ports": result["open_ports"],
+            "assets": [_enriched(a) for a in result["assets"]],
+            "errors": result["errors"],
+            "summary": _summary(_load()), "history_entry": history}
 
 @app.get("/api/scans")
 def scan_history():

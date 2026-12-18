@@ -48,6 +48,19 @@
     <div id="scan-results"></div>
   </section>
 
+  <section class="panel">
+    <h2>Tier 0 network scan <span class="hint">no credentials · IP range · any port</span></h2>
+    <label for="net-targets">Targets — one per line (IP, CIDR max /24, or hostname)</label>
+    <textarea id="net-targets" rows="3" placeholder="192.168.1.0/24&#10;10.0.0.5&#10;app.internal"></textarea>
+    <label for="net-ports">Ports — blank = top enterprise ports, or e.g. 22,443,8000-8010</label>
+    <input id="net-ports" type="text" placeholder="22,443,8443,9443">
+    <div class="row">
+      <button id="btn-net-scan" class="btn primary">Scan network</button>
+      <span id="net-status" class="hint"></span>
+    </div>
+    <div id="net-results"></div>
+  </section>
+
   <section class="panel wide">
     <div class="row spread">
       <h2>Crypto inventory</h2>
