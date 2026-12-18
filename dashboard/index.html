@@ -61,6 +61,36 @@
     <div id="net-results"></div>
   </section>
 
+
+  <section class="panel">
+    <h2>Tier 1 collectors <span class="hint">read-only APIs · env/managed-identity creds only · no secrets entered here</span></h2>
+    <label for="t1-provider">Provider</label>
+    <select id="t1-provider">
+      <option value="aws">AWS (ACM/KMS/ALB/CloudFront/API GW/Lambda)</option>
+      <option value="azure">Azure (Key Vault/App Gateway/Front Door)</option>
+      <option value="gcp">GCP (KMS/LB SSL)</option>
+      <option value="repo">Local repo path (server-side)</option>
+      <option value="github">GitHub repo (owner/repo)</option>
+    </select>
+    <label for="t1-arg">Region / project / vault URLs (comma-sep) / path / owner-repo</label>
+    <input id="t1-arg" type="text" placeholder="ap-southeast-1">
+    <div class="row">
+      <button id="btn-t1" class="btn primary">Run Tier 1 collector</button>
+      <span id="t1-status" class="hint"></span>
+    </div>
+    <label for="t1-import-format">Or import export file</label>
+    <div class="row">
+      <select id="t1-import-format">
+        <option value="nessus">Nessus .nessus</option><option value="qualys">Qualys CSV/XML</option>
+        <option value="f5">F5 JSON/CSV</option><option value="firewall">Firewall JSON/CSV</option>
+        <option value="generic">Generic JSON/CSV</option>
+      </select>
+      <input id="t1-import-file" type="file">
+      <button id="btn-t1-import" class="btn">Import</button>
+    </div>
+    <div id="t1-results"></div>
+  </section>
+
   <section class="panel wide">
     <div class="row spread">
       <h2>Crypto inventory</h2>

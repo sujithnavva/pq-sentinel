@@ -33,7 +33,7 @@ Implemented collectors:
   public/host keys. Symlinks are not followed; oversized files skipped.
 
 ## API
-`POST /api/scans` (TLS targets) · `POST /api/scans/network` `{"targets":["192.168.1.0/24"],"ports":"22,443,8443"}` (Tier 0) · `POST /api/scans/files` `{"path": "..."}`
+`POST /api/scans` (TLS targets) · `POST /api/scans/network` `{"targets":["192.168.1.0/24"],"ports":"22,443,8443"}` (Tier 0) · `POST /api/scans/tier1` `{"provider":"aws","region":"ap-southeast-1"}` · `POST /api/imports/tier1` `{"format":"nessus","content":"..."}` · `POST /api/scans/files` `{"path": "..."}`
 (server-side path) · `GET /api/scans` (scan history) · `GET /api/trends`
 (readiness over time) · `GET /api/assets` · `GET /api/summary` ·
 `GET /api/assets.csv` · `GET /api/report.html` · `GET /api/cbom.json` ·
@@ -42,8 +42,16 @@ Implemented collectors:
 ## Collection tiers
 - **Tier 0 — no credentials (live):** network discovery + TLS/SSH/
   STARTTLS/HTTP probes on any port. Deploy, scan in 5 minutes.
-- **Tier 1 — read-only API keys (planned):** AWS/Azure/GCP, Nessus/
-  Qualys import, repo scan, network-device APIs.
+- **Tier 1 — read-only APIs (live):** AWS (ACM/KMS/ALB/CloudFront/
+  API Gateway/Lambda), Azure (Key Vault certs/keys, App Gateway/Front
+  Door), GCP (KMS, LB SSL policies/certs), GitHub/local repo crypto
+  scan, Nessus `.nessus` + Qualys CSV/XML import, generic F5/firewall
+  JSON/CSV import. Credentials from env / managed identity / instance
+  role only — never entered in the UI, stored, or logged; secret
+  fields in API requests are rejected. Cloud SDKs are optional
+  (`pip install boto3 azure-identity azure-keyvault-certificates
+  azure-keyvault-keys google-cloud-kms google-cloud-compute`); without
+  them the collector returns a clear install hint.
 - **Tier 2 — authenticated host scan (planned, optional):** AD/LDAP
   service account (read-only, never domain admin) or lightweight agent
   for certs/configs/keystores. Private keys never collected.
@@ -83,7 +91,7 @@ no build step. (React migration path kept open for Phase 2+; the API
 is the contract.)
 
 ## Status
-Early development. MVP: TLS + certificate/file scanning, scoring,
+Early development. Tier 0 + Tier 1 collectors live. MVP: TLS + certificate/file scanning, scoring,
 reporting, dashboard v1, scan history + readiness trends, CI on push/PR.
 
 ## Quickstart (plug-and-play)
@@ -105,6 +113,14 @@ python3 -m collectors.network.scanner 192.168.1.0/24
 python3 -m collectors.network.scanner 10.0.0.5 --ports 22,443,8443,9443 --json
 python3 -m collectors.files.scanner /etc/ssl --internal
 python3 -m collectors.files.scanner /etc/nginx --json
+python3 -m collectors.tier1 aws --region ap-southeast-1
+python3 -m collectors.tier1 azure --vault-url https://myvault.vault.azure.net
+python3 -m collectors.tier1 gcp --project my-project
+python3 -m collectors.tier1 repo /path/to/repo
+python3 -m collectors.tier1 github owner/repo   # GITHUB_TOKEN env, optional
+python3 -m collectors.tier1 import nessus scan.nessus
+python3 -m collectors.tier1 import qualys export.csv
+python3 -m collectors.tier1 import f5 devices.json
 ```
 
 Tests: `pip install -r requirements-dev.txt && make test`

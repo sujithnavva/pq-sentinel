@@ -15,9 +15,9 @@
 - [x] CI: GitHub Actions pytest on push/PR
 
 ## Phase 2 — Coverage
-- [ ] Repo scanner: hard-coded crypto, JWT, IaC
-- [ ] Cloud collectors: AWS ACM/KMS/ALB/Lambda
-- [ ] Nessus/Qualys API import
+- [x] Repo scanner: hard-coded crypto patterns + crypto dependencies (local + GitHub API)
+- [x] Cloud collectors: AWS ACM/KMS/ALB/CloudFront/API GW/Lambda, Azure Key Vault/App GW/Front Door, GCP KMS/LB SSL (read-only, env/managed-identity creds, optional SDKs)
+- [x] Nessus .nessus + Qualys CSV/XML import, generic F5/firewall JSON/CSV import
 - [x] Dashboard v1: overview, inventory filters/search, scan launcher, downloads, demo data
 - [ ] Dashboard: trends UI (API ready: `/api/trends`), scheduled scans
 
@@ -42,7 +42,6 @@
 - [ ] IKE/IPsec + UDP probes, load balancers, firewalls
 - [ ] Appliance/SaaS attestation register
 - [ ] CI gate, SIEM export, RBAC/audit
-- [ ] Azure/GCP collectors
 
 ## Design rules
 - Collectors outbound-only, read-only; no private keys collected.

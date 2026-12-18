@@ -104,5 +104,34 @@ $("btn-net-scan").onclick = e => busy(e.target, async () => {
       : "<p>No open ports found.</p>");
   await refresh();
 });
+
+$("btn-t1").onclick = e => busy(e.target, async () => {
+  const provider = $("t1-provider").value, arg = $("t1-arg").value.trim();
+  const body = {provider};
+  if (provider === "aws" && arg) body.region = arg;
+  if (provider === "gcp" && arg) body.project = arg;
+  if (provider === "azure" && arg) body.vault_urls = arg.split(",").map(x => x.trim()).filter(Boolean);
+  if (provider === "repo") body.path = arg;
+  if (provider === "github") body.github_repo = arg;
+  $("t1-status").textContent = "Running " + provider + " collector…";
+  const res = await api("/api/scans/tier1", {method: "POST",
+    headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  $("t1-status").textContent = "Done: " + res.asset_count + " asset(s).";
+  $("t1-results").innerHTML = (res.errors && res.errors.length
+    ? `<p class="err">${esc(res.errors.join("; "))}</p>` : "<p class=\"ok\">No errors.</p>");
+  await refresh();
+});
+$("btn-t1-import").onclick = e => busy(e.target, async () => {
+  const file = $("t1-import-file").files[0];
+  if (!file) { alert("Choose an export file first."); return; }
+  const content = await file.text();
+  const res = await api("/api/imports/tier1", {method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({format: $("t1-import-format").value, content})});
+  $("t1-status").textContent = "Imported " + res.asset_count + " asset(s) from " + file.name + ".";
+  $("t1-results").innerHTML = (res.errors && res.errors.length
+    ? `<p class="err">${esc(res.errors.join("; "))}</p>` : "");
+  await refresh();
+});
 ["search", "filter-status", "filter-type"].forEach(id => $(id).addEventListener("input", renderTable));
 refresh().catch(e => { $("scan-status").textContent = "Could not load inventory: " + e.message; });

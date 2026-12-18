@@ -25,12 +25,14 @@ from pq_sentinel.risk import summarise, hndl_priority, priority_band
 from collectors.tls.probe import probe
 from collectors.files.scanner import scan_path
 from collectors.network.scanner import scan_network
+from collectors.tier1 import (PARSERS, collect_aws, collect_azure, collect_gcp,
+    collect_github_repo, collect_repo_path, reject_secret_fields)
 from server.demo import demo_assets
 
 ROOT = Path(__file__).resolve().parents[1]
 DASHBOARD_DIR = ROOT / "dashboard"
 DB_PATH = os.environ.get("PQ_SENTINEL_DB", str(Path(__file__).parent / "pq_sentinel.db"))
-app = FastAPI(title="PQ-Sentinel", version="0.2.0")
+app = FastAPI(title="PQ-Sentinel", version="0.3.0")
 
 def _db():
     conn = sqlite3.connect(DB_PATH)
@@ -104,7 +106,7 @@ def _summary(assets: list[CryptoAsset]) -> dict:
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "pq-sentinel", "version": "0.2.0"}
+    return {"status": "ok", "service": "pq-sentinel", "version": "0.3.0"}
 
 @app.post("/api/scans")
 async def create_scan(request: Request):
@@ -180,6 +182,64 @@ def create_network_scan(body: dict):
             "assets": [_enriched(a) for a in result["assets"]],
             "errors": result["errors"],
             "summary": _summary(_load()), "history_entry": history}
+
+
+@app.post("/api/scans/tier1")
+def create_tier1_scan(body: dict):
+    """Tier 1 read-only collectors. Credentials: env/managed identity only;
+    secret fields in the request are rejected, never stored."""
+    bad = reject_secret_fields(body)
+    if bad:
+        return JSONResponse({"error": f"secret fields not accepted: {bad}; "
+                            "use env/managed-identity credentials"}, status_code=400)
+    provider = str(body.get("provider", "")).lower()
+    if provider == "aws":
+        out = collect_aws(region=body.get("region") or None)
+    elif provider == "azure":
+        out = collect_azure(vault_urls=body.get("vault_urls") or None,
+                            subscription_id=body.get("subscription_id") or None)
+    elif provider == "gcp":
+        out = collect_gcp(project=body.get("project") or None,
+                          location=body.get("location") or "global")
+    elif provider == "repo":
+        if not body.get("path"):
+            return JSONResponse({"error": "path required for repo provider"}, status_code=400)
+        out = collect_repo_path(str(body["path"]))
+    elif provider == "github":
+        if not body.get("github_repo"):
+            return JSONResponse({"error": "github_repo (owner/repo) required"}, status_code=400)
+        out = collect_github_repo(str(body["github_repo"]))
+    else:
+        return JSONResponse({"error": "provider must be aws|azure|gcp|repo|github"},
+                            status_code=400)
+    _store(out["assets"])
+    history = _record_scan(f"tier1:{provider}", [provider],
+                           len(out["assets"]), out["errors"])
+    return {"provider": provider, "asset_count": len(out["assets"]),
+            "assets": [_enriched(a) for a in out["assets"]],
+            "errors": out["errors"], "summary": _summary(_load()),
+            "history_entry": history}
+
+@app.post("/api/imports/tier1")
+def create_tier1_import(body: dict):
+    """Import Nessus/Qualys/F5/firewall export content (text, max 5 MB)."""
+    bad = reject_secret_fields(body)
+    if bad:
+        return JSONResponse({"error": f"secret fields not accepted: {bad}"}, status_code=400)
+    fmt = str(body.get("format", "")).lower()
+    content = body.get("content", "")
+    if fmt not in PARSERS:
+        return JSONResponse({"error": f"format must be one of {sorted(PARSERS)}"}, status_code=400)
+    if not content or len(str(content)) > 5_000_000:
+        return JSONResponse({"error": "content required, max 5 MB"}, status_code=400)
+    out = PARSERS[fmt](str(content))
+    _store(out["assets"])
+    history = _record_scan(f"tier1:import:{fmt}", [fmt],
+                           len(out["assets"]), out["errors"])
+    return {"provider": out["provider"], "asset_count": len(out["assets"]),
+            "assets": [_enriched(a) for a in out["assets"]],
+            "errors": out["errors"], "summary": _summary(_load()),
+            "history_entry": history}
 
 @app.get("/api/scans")
 def scan_history():
